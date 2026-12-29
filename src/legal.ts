@@ -33,7 +33,7 @@ const PRIVACY_FR: Section[] = [
   ['3. Ce qui reste sur ton appareil', 'Tes réglages, le statut du bot, tes bots enregistrés, la liste de tes conversations privées, les messages déjà lus, tes brouillons, tes notes privées, tes messages enregistrés ou programmés, tes rappels, et la configuration des modules et des extensions. Le détail est dans « Données ».'],
   ['4. Les autres services', 'Le site est chez un hébergeur, qui peut garder des journaux techniques, comme l’adresse IP. Les messages, images et profils viennent de Discord, qui voit donc ta connexion.'],
   ['5. Les membres de tes serveurs', 'CtrLbot affiche ce que Discord donne à ton bot. Ne copie pas ces informations ailleurs sans l’accord des personnes. Si ton bot est public, c’est à toi d’informer ses utilisateurs.'],
-  ['6. Les tickets et le vocal', 'Un ticket est un salon privé de ton serveur : ses messages restent chez Discord. En vocal, le son va directement de ton appareil à Discord, chiffré, sans passer par notre site. Un message vocal est enregistré seulement quand tu appuies sur le micro, puis envoyé à Discord. CtrLbot ne garde aucune copie.'],
+  ['6. Les tickets et le vocal', 'Un ticket est un salon privé de ton serveur : ses messages restent chez Discord. En vocal, le son va directement de ton appareil à Discord, chiffré, sans passer par notre site. Un message vocal est enregistré seulement quand tu appuies sur le micro, puis envoyé à Discord. Sur iPhone, un message vocal que tu écoutes passe par notre relais pour être lisible. CtrLbot ne garde aucune copie.'],
   ['7. Tes droits', 'Comme nous ne gardons aucune donnée sur toi, il n’y a rien à demander ni à supprimer chez nous. Pour les données de Discord ou de l’hébergeur, adresse-toi à eux.']
 ]
 const PRIVACY_EN: Section[] = [
@@ -42,7 +42,7 @@ const PRIVACY_EN: Section[] = [
   ['3. What stays on your device', 'Your settings, the bot’s status, saved bots, list of direct messages, messages already read, drafts, private notes, saved or planned messages, reminders, and the options of modules and extensions. The details are under “Data”.'],
   ['4. Other services', 'The site is kept by a hosting company, which may keep technical logs such as the IP address. Messages, pictures and profiles come from Discord, which therefore sees your connection.'],
   ['5. Members of your servers', 'CtrLbot shows what Discord gives your bot. Do not copy this information elsewhere without people’s consent. If your bot is public, it is up to you to inform its users.'],
-  ['6. Tickets and voice', 'A ticket is a private channel of your server: its messages stay with Discord. In voice, the sound goes straight from your device to Discord, encrypted, without going through our site. A voice message is recorded only when you press the microphone, then sent to Discord. CtrLbot keeps no copy.'],
+  ['6. Tickets and voice', 'A ticket is a private channel of your server: its messages stay with Discord. In voice, the sound goes straight from your device to Discord, encrypted, without going through our site. A voice message is recorded only when you press the microphone, then sent to Discord. On iPhone, a voice message you listen to goes through our relay so that it can play. CtrLbot keeps no copy.'],
   ['7. Your rights', 'As we keep no data about you, there is nothing to request or delete on our side. For data held by Discord or the hosting company, please ask them.']
 ]
 const DATA_FR: Section[] = [

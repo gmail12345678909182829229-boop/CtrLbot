@@ -397,6 +397,8 @@ function route(method, path, query, body) {
   return fail(404, 0, `mock: ${method} ${path} (${f ?? ''})`)
 }
 
+/** Voice messages are kept as they were sent, to be played back. */
+const SOUNDS = []
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost')
   res.setHeader('Access-Control-Allow-Origin', '*')
@@ -405,6 +407,8 @@ const server = createServer((req, res) => {
   if (req.method === 'OPTIONS') return res.writeHead(204).end()
   const pic = /^\/img\/(\d+)\/(\d+)\/(\w{6})$/.exec(url.pathname)
   if (pic) return res.setHeader('Content-Type', 'image/svg+xml').end(`<svg xmlns="http://www.w3.org/2000/svg" width="${pic[1]}" height="${pic[2]}"><rect width="100%" height="100%" fill="#${pic[3]}"/></svg>`)
+  const heard = SOUNDS[/^\/sound\/(\d+)\//.exec(url.pathname)?.[1]]
+  if (heard) return res.setHeader('Content-Type', 'application/octet-stream').end(heard)
   const path = url.pathname.replace('/api/v10', '')
   const chunks = []
   req.on('data', (x) => chunks.push(x))
@@ -415,7 +419,13 @@ const server = createServer((req, res) => {
     if (req.headers['content-type']?.startsWith('multipart')) {
       body = JSON.parse(/name="payload_json"\r\n(?:Content-Type:.*\r\n)?\r\n([\s\S]*?)\r\n--/.exec(raw)?.[1] ?? '{}')
       body.sound = body.attachments?.[0]
-      body.files = [...raw.matchAll(/name="files\[\d+\]"; filename="([^"]*)"/g)].map((m) => ({ id: at(0), url: 'http://localhost:4100/img/300/200/888888', filename: m[1], size: 1234, content_type: /png|jpe?g|svg/.test(m[1]) ? 'image/png' : /ogg$/.test(m[1]) ? 'audio/ogg' : 'text/plain', ...(body.sound ?? {}) }))
+      body.files = [...raw.matchAll(/name="files\[\d+\]"; filename="([^"]*)"/g)].map((m) => ({ id: at(0), url: 'http://localhost:4100/img/300/200/888888', filename: m[1], size: 1234, content_type: /png|jpe?g|svg/.test(m[1]) ? 'image/png' : /ogg$/.test(m[1]) ? 'audio/ogg' : /m4a$/.test(m[1]) ? 'audio/mp4' : 'text/plain', ...(body.sound ?? {}) }))
+      if (body.sound?.waveform) {
+        const all = Buffer.concat(chunks)
+        const from = all.indexOf('\r\n\r\n', all.indexOf('name="files[0]"')) + 4
+        SOUNDS.push(all.subarray(from, all.indexOf('\r\n--', from)))
+        body.files[0].url = `http://localhost:4100/sound/${SOUNDS.length - 1}/${body.files[0].filename}`
+      }
     } else if (raw) body = JSON.parse(raw)
     const out = route(req.method, path, url.searchParams, body)
     if (out === null) return res.writeHead(204).end()

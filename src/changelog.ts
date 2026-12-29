@@ -20,6 +20,17 @@ const PC_NOTES: Release['notes'] = [
 /** Latest first. The first entry is the version of the app. */
 export const RELEASES: Release[] = [
   {
+    version: '2.6.1',
+    date: '2026-12-30',
+    notes: [
+      { fr: 'iPhone : les messages vocaux de Discord se lisent enfin dans CtrLbot', en: 'iPhone: Discord’s voice messages finally play in CtrLbot' },
+      { fr: 'iPhone : les messages vocaux que tu enregistres partent dans le bon format, même sur un iOS plus ancien', en: 'iPhone: the voice messages you record are sent in the right format, even on an older iOS' },
+      { fr: 'Appels sur téléphone : le son repart dès que tu touches l’écran, et le micro revient après une interruption', en: 'Calls on phones: the sound comes back as soon as you touch the screen, and the microphone returns after an interruption' },
+      { fr: 'Appels sur téléphone : l’écran reste allumé, car un téléphone verrouillé coupe le vocal', en: 'Calls on phones: the screen stays on, because a locked phone cuts the call' },
+      { fr: 'Téléphone : les émojis et les GIF ne sortent plus de l’écran, et la zone de message garde sa place avec beaucoup de plugins', en: 'Phone: emoji and GIFs stay on the screen, and the message box keeps its room with many plugins' }
+    ]
+  },
+  {
     version: '2.6.0',
     date: '2026-12-30',
     notes: [

@@ -1,8 +1,9 @@
 import { t } from '../i18n'
 import type { Bot } from '../discord/bot'
 import type { Settings, VoiceState } from '../types'
+import { touchOnly } from '../touch'
 import type { Call } from './connection'
-import { canCall, older, standard } from './support'
+import { canCall, older, standard, webkit } from './support'
 
 /** What the calls need from the app. */
 interface Host {
@@ -59,6 +60,7 @@ export class Voice {
   private held = false
   private ears: ReturnType<typeof setInterval> | undefined
   private shown = ''
+  private lamp: WakeLockSentinel | null = null
   private lastHeard = new Map<string, number>()
 
   constructor(private host: Host) {
@@ -66,11 +68,33 @@ export class Voice {
     window.addEventListener('keydown', (e) => this.key(e, true))
     window.addEventListener('keyup', (e) => this.key(e, false))
     window.addEventListener('blur', () => this.hold(false))
-    // Browsers may hold back the sound until the page is touched.
-    window.addEventListener('pointerdown', () => {
-      if (this.context?.state === 'suspended') void this.context.resume().catch(() => {})
-      this.players.forEach(({ audio }) => audio.paused && void audio.play().catch(() => {}))
-    })
+    // Browsers may hold back the sound until the page is touched. On a phone, only a finger that lifts counts.
+    for (const touched of ['pointerdown', 'pointerup', 'click', 'keydown']) window.addEventListener(touched, () => this.wake())
+    document.addEventListener('visibilitychange', () => void this.back())
+  }
+
+  /** Starts again what the phone put to sleep. */
+  private wake(): void {
+    // Safari also says "interrupted", after a phone call.
+    if (this.context && this.context.state !== 'running' && this.context.state !== 'closed') void this.context.resume().catch(() => {})
+    this.players.forEach(({ audio }) => audio.paused && void audio.play().catch(() => {}))
+  }
+
+  /** The page is shown again: phones may have taken the microphone meanwhile. */
+  private async back(): Promise<void> {
+    if (document.hidden || !this.host.get()) return
+    this.wake()
+    this.stayAwake()
+    if (this.mic?.getAudioTracks()[0]?.readyState === 'ended') await this.retryMic()
+  }
+
+  /** A phone that locks itself cuts the call. */
+  private stayAwake(): void {
+    if (!touchOnly() || (this.lamp && !this.lamp.released)) return
+    navigator.wakeLock?.request('screen').then((lamp) => {
+      if (this.host.get()) this.lamp = lamp
+      else void lamp.release()
+    }, () => {})
   }
 
   async join(guildId: string, channelId: string): Promise<void> {
@@ -92,6 +116,7 @@ export class Voice {
     const muted = now?.muted ?? false
     const deaf = now?.deaf ?? false
     host.set({ guildId, channelId, state: 'joining', since: Date.now(), muted, deaf, secure: false, silent: null, sharing: !!this.mix })
+    this.stayAwake()
     // Asked right after the click: Safari refuses later.
     if (rights.speak && !this.mic) await this.openMic()
     try {
@@ -123,6 +148,8 @@ export class Voice {
     this.closeMix()
     void this.context?.close()
     this.context = null
+    void this.lamp?.release().catch(() => {})
+    this.lamp = null
     this.host.set(null)
   }
 
@@ -292,6 +319,7 @@ export class Voice {
     this.call = null
     for (const { audio, meter } of this.players.values()) {
       audio.srcObject = null
+      audio.remove()
       meter?.disconnect()
     }
     this.players.clear()
@@ -331,7 +359,9 @@ export class Voice {
     }
     this.mic = mic
     const [source] = mic.getAudioTracks()
-    this.track = source.clone()
+    // Safari may give nothing but silence in a copy.
+    this.track = webkit ? source : source.clone()
+    source.addEventListener('ended', () => { if (this.mic === mic && !document.hidden) void this.retryMic() })
     this.gate()
     this.meter = this.measure(mic)
   }
@@ -408,6 +438,7 @@ export class Voice {
   private measure(stream: MediaStream): AnalyserNode | null {
     try {
       this.context ??= new AudioContext()
+      if (this.context.state !== 'running') void this.context.resume().catch(() => {})
       const meter = this.context.createAnalyser()
       meter.fftSize = this.wave.length
       this.context.createMediaStreamSource(stream).connect(meter)
@@ -450,14 +481,19 @@ export class Voice {
   private play(userId: string, receiver: RTCRtpReceiver | null): void {
     const old = this.players.get(userId)
     if (old) old.audio.srcObject = null
+    old?.audio.remove()
     old?.meter?.disconnect()
     this.players.delete(userId)
     if (!receiver) return
     const audio = new Audio()
     audio.autoplay = true
+    // Without these, iPhones may play nothing.
+    audio.setAttribute('playsinline', '')
+    audio.hidden = true
+    document.body.append(audio)
     const stream = new MediaStream([receiver.track])
     audio.srcObject = stream
-    this.players.set(userId, { audio, receiver, meter: this.measure(stream) })
+    this.players.set(userId, { audio, receiver, meter: webkit ? null : this.measure(stream) })
     this.tune()
     void audio.play().catch(() => {})
   }

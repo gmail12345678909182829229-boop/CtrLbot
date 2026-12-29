@@ -476,7 +476,7 @@ export default function MessageInput() {
           </div>
         )}
         {format && <FormatBar box={area} change={(value, from, to) => { setText(value); requestAnimationFrame(() => { area.current?.focus(); area.current?.setSelectionRange(from, to) }) }} />}
-        <div className="composer-row">
+        <div className={'composer-row' + (stamps || later || snippets ? ' crowded' : '')}>
           <input ref={fileInput} type="file" multiple hidden onChange={(e) => { addFiles([...(e.target.files ?? [])]); e.target.value = '' }} />
           <input ref={folderInput} type="file" hidden {...{ webkitdirectory: '' }} onChange={(e) => { void addFolders([...(e.target.files ?? [])].map((file) => ({ path: file.webkitRelativePath || file.name, file }))); e.target.value = '' }} />
           <span className="anchor">
@@ -496,7 +496,7 @@ export default function MessageInput() {
             rows={1}
             value={text}
             spellCheck={spellcheck}
-            placeholder={t('Message {where}', { where: (channel.isDM ? '@' : '#') + channel.name })}
+            placeholder={window.innerWidth < 500 ? t('Message') : t('Message {where}', { where: (channel.isDM ? '@' : '#') + channel.name })}
             aria-label={t('Message {where}', { where: (channel.isDM ? '@' : '#') + channel.name })}
             onChange={(e) => typed(e.target)}
             onKeyDown={onKeyDown}

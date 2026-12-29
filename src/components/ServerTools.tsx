@@ -153,6 +153,7 @@ export function AuditLog() {
       <h2>{t('Audit log')}</h2>
       <p className="muted">{t('Who did what, most recent first.')}</p>
       {!d.caps.auditLog && <p className="notice warn">{t('The bot is missing the View Audit Log permission.')}</p>}
+      {!!list && !list.length && d.caps.auditLog && <p className="empty-note">{t('Nothing here yet.')}</p>}
       {!list ? <span className="spinner" /> : (
         <ul className="facts">
           {list.map((e) => (

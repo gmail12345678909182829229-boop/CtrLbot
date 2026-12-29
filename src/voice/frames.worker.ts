@@ -20,6 +20,8 @@ export type FromWorker =
   /** The voice of someone has not opened for a while: the keys are out of step. */
   | { kind: 'locked' }
   | { kind: 'count'; count: typeof count }
+  /** From now on nothing said to this worker is lost. */
+  | { kind: 'ready' }
 export type Side = 'send' | 'receive'
 
 interface EncodedFrame {
@@ -117,3 +119,5 @@ self.addEventListener('rtctransform', (e) => {
   const { transformer } = e as Event & { transformer: { readable: ReadableStream; writable: WritableStream; options: { side: Side; slot: number } } }
   pipe(transformer.readable, transformer.writable, transformer.options.side, transformer.options.slot)
 })
+
+say({ kind: 'ready' })

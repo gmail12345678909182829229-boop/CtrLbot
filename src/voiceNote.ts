@@ -1,5 +1,9 @@
 /** Voice messages: recorded here, then written as Opus in an Ogg file, the form Discord plays on every device. */
 
+import { readNote } from './discord/rest'
+import { openingOf, readOgg, readWebm, toCaf, toWav, toWebm, type Packet, type Sound } from './opus'
+import { webkit } from './voice/support'
+
 export interface VoiceNote {
   file: File
   secs: number
@@ -36,14 +40,8 @@ function page(packets: Uint8Array[], at: number, index: number, flags: number): 
   return out
 }
 
-function ogg(packets: { data: Uint8Array; samples: number }[], total: number): Uint8Array[] {
-  const SKIP = 312
-  const head = new Uint8Array(19)
-  head.set(new TextEncoder().encode('OpusHead'))
-  head.set([1, 1], 8)
-  const v = new DataView(head.buffer)
-  v.setUint16(10, SKIP, true)
-  v.setUint32(12, RATE, true)
+function ogg({ packets, channels, skip: SKIP }: Sound, total: number): Uint8Array[] {
+  const head = openingOf({ packets, channels, skip: SKIP })
   const name = new TextEncoder().encode('CtrLbot')
   const tags = new Uint8Array(8 + 4 + name.length + 4)
   tags.set(new TextEncoder().encode('OpusTags'))
@@ -61,7 +59,7 @@ function ogg(packets: { data: Uint8Array; samples: number }[], total: number): U
 }
 
 async function encode(sound: Float32Array<ArrayBuffer>): Promise<Uint8Array[]> {
-  const packets: { data: Uint8Array; samples: number }[] = []
+  const packets: Packet[] = []
   let failure: unknown
   const encoder = new AudioEncoder({
     output: (chunk) => {
@@ -81,7 +79,7 @@ async function encode(sound: Float32Array<ArrayBuffer>): Promise<Uint8Array[]> {
   await encoder.flush()
   encoder.close()
   if (failure || !packets.length) throw failure ?? new Error('Empty sound')
-  return ogg(packets, sound.length)
+  return ogg({ packets, channels: 1, skip: 312 }, sound.length)
 }
 
 function waveform(sound: Float32Array): string {
@@ -93,23 +91,83 @@ function waveform(sound: Float32Array): string {
     for (let k = from; k < to; k++) sum += sound[k] ** 2
     return Math.sqrt(sum / Math.max(1, to - from))
   })
+  return barsOf(loud)
+}
+
+function barsOf(all: number[]): string {
+  const loud = all.length > 256 ? Array.from({ length: 256 }, (_, i) => all[Math.floor((i * all.length) / 256)]) : all.length ? all : [0]
   const top = Math.max(...loud, 0.02)
   return btoa(String.fromCharCode(...loud.map((x) => Math.round(Math.sqrt(x / top) * 255))))
 }
 
-export async function makeNote(recorded: Blob): Promise<VoiceNote> {
-  const buffer = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await recorded.arrayBuffer())
-  const sound = new Float32Array(buffer.length)
-  for (let c = 0; c < buffer.numberOfChannels; c++) buffer.getChannelData(c).forEach((x, i) => { sound[i] += x / buffer.numberOfChannels })
-  const secs = Math.round(buffer.duration * 100) / 100
-  const wave = waveform(sound)
-  if (typeof AudioEncoder !== 'undefined')
+const OPUS = 'audio/webm;codecs=opus'
+
+/** Without an encoder, as on iPhones before iOS 26, the recording itself has to be Opus when it can. */
+export const recorderFor = (mic: MediaStream): MediaRecorder =>
+  new MediaRecorder(mic, typeof AudioEncoder === 'undefined' && MediaRecorder.isTypeSupported(OPUS) ? { mimeType: OPUS, audioBitsPerSecond: 48_000 } : {})
+
+/** @param measured What was seen while recording, in case the browser cannot read its own file again. */
+export async function makeNote(recorded: Blob, measured: { secs: number; bars: number[] }): Promise<VoiceNote> {
+  const bytes = await recorded.arrayBuffer()
+  // A copy: reading the sound empties the original.
+  const webm = typeof AudioEncoder === 'undefined' && recorded.type.includes('webm') ? readWebm(new Uint8Array(bytes.slice(0))) : null
+  let secs = Math.round(measured.secs * 100) / 100
+  let wave = barsOf(measured.bars)
+  let sound: Float32Array<ArrayBuffer> | null = null
+  try {
+    const buffer = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(bytes)
+    sound = new Float32Array(buffer.length)
+    for (let c = 0; c < buffer.numberOfChannels; c++) buffer.getChannelData(c).forEach((x, i) => { sound![i] += x / buffer.numberOfChannels })
+    secs = Math.round(buffer.duration * 100) / 100
+    wave = waveform(sound)
+  } catch (e) {
+    console.warn('Recording', e)
+  }
+  const file = (parts: Uint8Array[]): File => new File(parts as BlobPart[], 'voice-message.ogg', { type: 'audio/ogg' })
+  if (sound && typeof AudioEncoder !== 'undefined')
     try {
-      return { file: new File((await encode(sound)) as BlobPart[], 'voice-message.ogg', { type: 'audio/ogg' }), secs, wave }
+      return { file: file(await encode(sound)), secs, wave }
     } catch (e) {
       console.warn('Opus', e)
     }
-  // An older browser: sent as it was recorded.
+  if (webm) return { file: file(ogg(webm, webm.packets.reduce((n, p) => n + p.samples, 0) - webm.skip)), secs, wave }
+  // An older browser: sent as it was recorded. Discord would take ".mp4" for a video.
   const type = recorded.type.split(';')[0] || 'audio/mp4'
-  return { file: new File([recorded], 'voice-message.' + (type.split('/')[1] ?? 'mp4'), { type }), secs, wave }
+  return { file: new File([recorded], 'voice-message.' + (type === 'audio/mp4' ? 'm4a' : type.split('/')[1]), { type }), secs, wave }
+}
+
+/** Whether voice messages have to be turned into something else to be heard here. */
+export const mustConvert = (name: string): boolean => name === 'voice-message.ogg' && (webkit || !new Audio().canPlayType('audio/ogg; codecs="opus"'))
+
+const ready = new Map<string, Promise<string>>()
+
+/** iPhones do not play Discord's voice messages, or badly, but can read what is inside another file. */
+export function convert(id: string, url: string): Promise<string> {
+  const known = ready.get(id)
+  if (known) return known
+  const work = readNote(url).then(async (b) => {
+    const sound = readOgg(b)
+    if (!sound) throw new Error('Not Opus')
+    const length = sound.packets.reduce((n, p) => n + p.samples, 0) / RATE
+    for (const make of [() => toWebm(sound), () => toCaf(sound), () => new Uint8Array(b)])
+      for (const rate of [24_000, RATE])
+        try {
+          const file = make()
+          if (!file) break
+          const out = await new OfflineAudioContext(1, 1, rate).decodeAudioData(file.buffer)
+          // Some versions give a piece of it without a word.
+          if (out.duration > length * 0.9) return URL.createObjectURL(new Blob([toWav(out.getChannelData(0), out.sampleRate)], { type: 'audio/wav' }))
+        } catch {
+          // The next form.
+        }
+    throw new Error('No way to read it')
+  })
+  work.catch(() => ready.delete(id))
+  ready.set(id, work)
+  if (ready.size > 30) {
+    const [old, made] = ready.entries().next().value!
+    ready.delete(old)
+    void made.then(URL.revokeObjectURL, () => {})
+  }
+  return work
 }

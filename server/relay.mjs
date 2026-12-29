@@ -3,6 +3,10 @@
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
 const PATH = /^\/[\w@/:%.~-]+(\?[\w=&%.~+!'()*-]*)?$/
 
+/** A voice message: pages may not read Discord's files themselves. No token goes with it. */
+const NOTE = /^\/attachments\/\d+\/\d+\/voice-message\.ogg\?[\w=&]+$/
+const NOTE_MAX = 26_000_000
+
 const reply = (status, message) =>
   new Response(JSON.stringify({ code: 0, message }), {
     status,
@@ -16,6 +20,12 @@ export async function relay(request) {
   const method = h.get('x-relay-method') ?? ''
   const path = h.get('x-relay-path') ?? ''
   const token = h.get('x-relay-token') ?? ''
+  if (method === 'GET' && NOTE.test(path)) {
+    const res = await fetch('https://cdn.discordapp.com' + path, { redirect: 'manual' }).catch(() => null)
+    if (!res) return reply(502, 'Discord unreachable')
+    if (!res.ok || Number(res.headers.get('content-length')) > NOTE_MAX) return reply(res.ok ? 413 : res.status, 'No voice message')
+    return new Response(res.body, { headers: { 'Content-Type': 'application/octet-stream', 'X-Relay': '1', 'Cache-Control': 'no-store' } })
+  }
   if (!METHODS.has(method) || !PATH.test(path) || path.includes('..') || !/^[\w.-]{1,200}$/.test(token))
     return reply(400, 'Bad request')
 

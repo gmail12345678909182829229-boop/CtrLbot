@@ -19,6 +19,14 @@ interface Options {
   reason?: string
 }
 
+/** The file of a voice message. Pages may not read it themselves, so the relay hands it over. */
+export async function readNote(url: string): Promise<Uint8Array> {
+  const { pathname, search } = new URL(url)
+  const res = MOCK_API ? await fetch(url) : await fetch(RELAY, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Relay-Method': 'GET', 'X-Relay-Path': pathname + search } })
+  if (!res.ok) throw new Error('Voice message: ' + res.status)
+  return new Uint8Array(await res.arrayBuffer())
+}
+
 /** Calls Discord through the site's own relay, or the Windows app (see server/relay.mjs for why). */
 export class Rest {
   constructor(private token: string) {}

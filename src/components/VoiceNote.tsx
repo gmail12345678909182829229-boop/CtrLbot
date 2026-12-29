@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../i18n'
 import { bot, useStore } from '../store'
 import type { AttachmentFile } from '../types'
-import { makeNote } from '../voiceNote'
+import { convert, makeNote, mustConvert, recorderFor } from '../voiceNote'
 import { Pause, Play, Send, Trash } from './icons'
 
 const LONGEST = 600
@@ -15,6 +15,7 @@ export function Recorder({ channelId, replyTo, onClose }: { channelId: string; r
   const [busy, setBusy] = useState(false)
   const rec = useRef<MediaRecorder | null>(null)
   const parts = useRef<Blob[]>([])
+  const heard = useRef<number[]>([])
 
   useEffect(() => {
     let live = true
@@ -32,19 +33,23 @@ export function Recorder({ channelId, replyTo, onClose }: { channelId: string; r
       }
       if (!live) return mic.getTracks().forEach((x) => x.stop())
       const ctx = new AudioContext()
+      // Phones may start it asleep.
+      void ctx.resume().catch(() => {})
       const ear = ctx.createAnalyser()
       ear.fftSize = 512
       ctx.createMediaStreamSource(mic).connect(ear)
       const now = new Float32Array(ear.fftSize)
       const from = Date.now()
-      const r = new MediaRecorder(mic)
+      const r = recorderFor(mic)
       r.ondataavailable = (e) => { if (e.data.size) parts.current.push(e.data) }
       r.start(500)
       rec.current = r
       const timer = setInterval(() => {
         if (r.state !== 'recording') return
         ear.getFloatTimeDomainData(now)
-        setBars((b) => [...b.slice(-59), Math.min(1, Math.sqrt(now.reduce((n, x) => n + x * x, 0) / now.length) * 5)])
+        const loud = Math.sqrt(now.reduce((n, x) => n + x * x, 0) / now.length)
+        heard.current.push(loud)
+        setBars((b) => [...b.slice(-59), Math.min(1, loud * 5)])
         const s = (Date.now() - from) / 1000
         setSecs(s)
         if (s >= LONGEST) r.stop()
@@ -65,7 +70,7 @@ export function Recorder({ channelId, replyTo, onClose }: { channelId: string; r
     setBusy(true)
     try {
       if (r.state !== 'inactive') await new Promise<void>((done) => { r.addEventListener('stop', () => done(), { once: true }); r.stop() })
-      const sent = await bot().sendVoice(channelId, await makeNote(new Blob(parts.current, { type: r.mimeType })), replyTo)
+      const sent = await bot().sendVoice(channelId, await makeNote(new Blob(parts.current, { type: r.mimeType }), { secs, bars: heard.current }), replyTo)
       if (sent.ok) {
         useStore.setState({ replyTo: null })
         return onClose()
@@ -103,11 +108,42 @@ export function VoicePlayer({ f }: { f: AttachmentFile }) {
     const n = Math.min(48, Math.max(16, Math.round(total * 4)))
     return Array.from({ length: n }, (_, i) => (raw ? raw.charCodeAt(Math.floor((i * raw.length) / n)) / 255 : 0.3))
   }, [f.wave, total])
-  const toggle = (): void => {
+  // Only one address per file, without what changes in it.
+  const id = f.url.split('?')[0]
+  const [must] = useState(() => mustConvert(f.name))
+  const [made, setMade] = useState('')
+  const [waiting, setWaiting] = useState(false)
+  // Ahead of time: an iPhone only plays what is ready when the finger lifts.
+  useEffect(() => {
+    if (!must) return
+    let live = true
+    const seen = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return
+      seen.disconnect()
+      convert(id, f.url).then((url) => live && setMade(url), () => {})
+    })
+    seen.observe(audio.current!.parentElement!)
+    return () => { live = false; seen.disconnect() }
+  }, [must, id, f.url])
+  const toggle = async (): Promise<void> => {
     const a = audio.current!
     if (on) return a.pause()
-    a.playbackRate = speed
-    a.play().catch(() => useStore.getState().toast(t('This browser cannot play this sound.'), 'error'))
+    try {
+      if (must && !made) {
+        setWaiting(true)
+        const url = await convert(id, f.url).catch(() => '')
+        setWaiting(false)
+        if (url) {
+          a.src = url
+          setMade(url)
+        }
+      }
+      a.playbackRate = speed
+      await a.play()
+    } catch (e) {
+      // Paused at once, or ready but the finger has to press again.
+      if (!['AbortError', 'NotAllowedError'].includes((e as Error)?.name)) useStore.getState().toast(t('This browser cannot play this sound.'), 'error')
+    }
   }
   const faster = (): void => {
     const next = speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1
@@ -116,8 +152,8 @@ export function VoicePlayer({ f }: { f: AttachmentFile }) {
   }
   return (
     <div className="voice-note">
-      <audio ref={audio} src={f.url} preload="none" onPlay={() => setOn(true)} onPause={() => setOn(false)} onEnded={() => setAt(0)} onTimeUpdate={(e) => setAt(e.currentTarget.currentTime)} />
-      <button className="note-play" onClick={toggle} aria-label={on ? t('Pause') : t('Play')}>{on ? <Pause size={18} /> : <Play size={18} />}</button>
+      <audio ref={audio} src={made || f.url} preload="none" onPlay={() => setOn(true)} onPause={() => setOn(false)} onEnded={() => setAt(0)} onTimeUpdate={(e) => setAt(e.currentTarget.currentTime)} />
+      <button className="note-play" onClick={() => void toggle()} disabled={waiting} aria-label={on ? t('Pause') : t('Play')}>{waiting ? <span className="spinner" /> : on ? <Pause size={18} /> : <Play size={18} />}</button>
       <span className="note-wave" onClick={(e) => {
         const box = e.currentTarget.getBoundingClientRect()
         const to = ((e.clientX - box.left) / box.width) * total

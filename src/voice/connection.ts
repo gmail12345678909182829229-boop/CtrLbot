@@ -43,6 +43,9 @@ export class Call {
   private pc: RTCPeerConnection
   private beat = new Worker(new URL('../discord/heartbeat.worker.ts', import.meta.url), { type: 'module' })
   private worker = new Worker(new URL('./frames.worker.ts', import.meta.url), { type: 'module' })
+  /** Safari forgets a sound given to a worker that is still loading: nobody would hear anybody. */
+  private workerReady: Promise<void>
+  private isReady = false
   private seq = -1
   private done = false
   private live = false
@@ -104,10 +107,12 @@ export class Call {
     this.here.add(place.userId)
     this.group = new CallGroup(place.userId, place.channelId, (id) => this.isHere(id))
     this.pc = new RTCPeerConnection({ bundlePolicy: 'max-bundle', ...(older ? { encodedInsertableStreams: true } : {}) } as RTCConfiguration)
+    let ready = (): void => {}
+    this.workerReady = new Promise((done) => { ready = () => { this.isReady = true; done() } })
     this.sending = this.pc.addTransceiver(track ?? 'audio', { direction: 'sendrecv' })
+    this.worker.onmessage = ({ data }: MessageEvent<FromWorker>) => (data.kind === 'ready' ? ready() : this.heed(data))
     this.attach(this.sending.sender, 'send', 0)
     this.attach(this.sending.receiver, 'receive', 0)
-    this.worker.onmessage = ({ data }: MessageEvent<FromWorker>) => this.heed(data)
     this.watch = setInterval(() => this.search(), 300)
     this.pc.onconnectionstatechange = () => {
       const state = this.pc.connectionState
@@ -226,7 +231,9 @@ export class Call {
 
   private attach(end: RTCRtpSender | RTCRtpReceiver, side: Side, slot: number): void {
     if (standard) {
-      end.transform = new RTCRtpScriptTransform(this.worker, { side, slot })
+      const through = (): void => { end.transform = new RTCRtpScriptTransform(this.worker, { side, slot }) }
+      if (this.isReady) through()
+      else void this.workerReady.then(() => this.done || through())
       return
     }
     if (!older) return
@@ -303,6 +310,8 @@ export class Call {
 
   /** Shows the browser's offer to Discord. */
   private async introduce(): Promise<void> {
+    await this.workerReady
+    if (this.done) return
     const offer = await this.pc.createOffer()
     await this.pc.setLocalDescription(offer)
     this.offer = readOffer(this.pc.localDescription!.sdp)

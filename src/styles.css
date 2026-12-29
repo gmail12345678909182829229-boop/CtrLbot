@@ -901,6 +901,13 @@ a.menu-item { text-decoration: none; }
 .plugin .toggle-row small { grid-column: 1 / -1; line-height: 1.4; }
 .ext-find { margin-top: 14px; }
 .ext-find .chip-btn { flex-shrink: 0; }
+.page-inner > .muted + .btn { margin-top: 12px; }
+@media (max-width: 820px) {
+  .ext-find { flex-wrap: wrap; }
+  .ext-find .input { flex: 1 0 100%; }
+  .page-inner > .field-row:has(> select.auto) { flex-wrap: wrap; }
+  .page-inner > .field-row > select.auto, .page-inner > .field-row > select.auto + .input { flex: 1 0 100%; }
+}
 .ext-options { display: grid; justify-items: start; gap: 8px; padding: 14px 0 2px; }
 .ext-options .field-row, .ext-options .input.mono { width: 100%; margin: 0; }
 .ext-options .field-row .input { flex: 1; min-width: 0; }
@@ -1059,8 +1066,12 @@ div.inbox-main > span { flex: 1; min-width: 0; display: grid; }
   .tab-off { width: 32px; }
   .format-bar button { min-width: 40px; height: 36px; }
   .gif-off { width: 32px; height: 32px; }
-  .composer .anchor:has(.tool-list) { position: static; }
-  .popover.up:has(.tool-list) { right: 14px; bottom: calc(100% + 2px); }
+  .composer .anchor:has(> .popover:not(.add-menu)) { position: static; }
+  .composer .popover.up:not(.add-menu) { right: 14px; bottom: calc(100% + 2px); }
+  /* Many buttons: the text has its own line above them. */
+  .composer-row.crowded { flex-wrap: wrap; }
+  .composer-row.crowded textarea { order: -1; flex: 1 0 100%; padding-left: 10px; }
+  .composer-row.crowded > .anchor:first-of-type { margin-right: auto; }
 }
 
 /* Voice messages */

@@ -557,6 +557,7 @@ export const fr: Record<string, string> = {
   'Post published': 'Publication envoyée',
   'Thread started': 'Fil créé',
   'Message': 'Message',
+  'Nothing here yet.': 'Rien ici pour l’instant.',
   'Seen: they wrote, typed or reacted since.': 'Vu : la personne a écrit, tapé ou réagi depuis.',
   'Sent. Discord does not tell bots when a message is read: it turns to seen once the person writes, types or reacts.': 'Envoyé. Discord ne dit pas aux bots quand un message est lu : il passe à « Vu » dès que la personne écrit, tape ou réagit.',
   'Seen': 'Vu',
