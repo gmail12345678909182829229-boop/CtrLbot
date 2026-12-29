@@ -20,21 +20,28 @@ fn links() -> [PathBuf; 2] { [FOLDERID_Programs, FOLDERID_Desktop].map(|f| folde
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     let has = |what: &str| args.iter().any(|a| a == what);
+    let quiet = has("--silent");
     let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
     draw::start();
     let done = if has("--update") {
         // The shortcuts stay as the user left them.
         install().and_then(|_| start())
     } else if has("--remove") {
-        remove(has("--data"))
+        remove(has("--data"), quiet)
+    } else if has("--uninstall") && quiet {
+        hand_over(false, true)
     } else if has("--uninstall") {
-        match screen::ask_remove() { Some(everything) => hand_over(everything), None => Ok(()) }
+        match screen::ask_remove() { Some(everything) => hand_over(everything, false), None => Ok(()) }
+    } else if quiet {
+        // For package managers such as WinGet: no window, and the shortcuts only the first time.
+        let first = !exe().exists();
+        install().and_then(|_| if first { Ok(write_links(true)?) } else { Ok(()) })
     } else {
         screen::install();
         Ok(())
     };
     if let Err(problem) = done {
-        say(&problem.to_string(), MB_ICONERROR);
+        if !quiet { say(&problem.to_string(), MB_ICONERROR); }
         // A failed update must not leave the user without the app.
         if has("--update") && exe().exists() { let _ = start(); }
         std::process::exit(1);
@@ -64,7 +71,7 @@ pub fn install() -> Done {
     if me != remover() { patiently(|| fs::copy(&me, remover()).map(|_| ()))? }
     register_name()?;
     let key = uninstall_key();
-    for (name, value) in [("DisplayName", NAME.to_string()), ("DisplayVersion", VERSION.into()), ("Publisher", NAME.into()), ("DisplayIcon", exe().display().to_string()), ("InstallLocation", dir.display().to_string()), ("UninstallString", format!("\"{}\" --uninstall", remover().display()))] { reg_text(&key, name, &value)? }
+    for (name, value) in [("DisplayName", NAME.to_string()), ("DisplayVersion", VERSION.into()), ("Publisher", NAME.into()), ("DisplayIcon", exe().display().to_string()), ("InstallLocation", dir.display().to_string()), ("UninstallString", format!("\"{}\" --uninstall", remover().display())), ("QuietUninstallString", format!("\"{}\" --uninstall --silent", remover().display()))] { reg_text(&key, name, &value)? }
     let size: u64 = fs::read_dir(&dir)?.flatten().filter_map(|f| f.metadata().ok()).map(|m| m.len()).sum();
     for (name, value) in [("EstimatedSize", (size / 1024) as u32), ("NoModify", 1), ("NoRepair", 1)] { reg_number(&key, name, value)? }
     Ok(())
@@ -103,17 +110,18 @@ fn shortcut(link: &Path) -> Result<()> {
 }
 
 /// A program cannot delete its own file: a copy does the work.
-fn hand_over(everything: bool) -> Done {
+fn hand_over(everything: bool, quiet: bool) -> Done {
     let copy = env::temp_dir().join("CtrLbot-Uninstall.exe");
     fs::copy(env::current_exe()?, &copy)?;
     let mut run = Command::new(copy);
     run.arg("--remove").current_dir(env::temp_dir());
     if everything { run.arg("--data"); }
+    if quiet { run.arg("--silent"); }
     run.spawn()?;
     Ok(())
 }
 
-fn remove(data: bool) -> Done {
+fn remove(data: bool, quiet: bool) -> Done {
     if !ask_to_quit(15) { return still_open() }
     for link in links() { let _ = fs::remove_file(link); }
     reg_forget(RUN_KEY, NAME);
@@ -122,6 +130,6 @@ fn remove(data: bool) -> Done {
         patiently(|| if folder.exists() { fs::remove_dir_all(&folder) } else { Ok(()) })?;
     }
     reg_forget_all(&uninstall_key());
-    say(t("CtrLbot est désinstallé.", "CtrLbot is uninstalled."), MB_OK);
+    if !quiet { say(t("CtrLbot est désinstallé.", "CtrLbot is uninstalled."), MB_OK); }
     Ok(())
 }
