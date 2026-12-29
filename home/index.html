@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="fr">
+  <!-- Copyright (c) 2026 CtrLbot. Free software, GNU GPL version 3: LICENSE.txt. Components by other authors: NOTICES.txt. -->
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="description" content="CtrLbot est une app Windows pour utiliser ton propre bot Discord comme un compte : messages, vocal et gestion de tes serveurs. Dans le navigateur ou sur Windows." />
+    <link rel="canonical" href="https://ctrl-client.cloud/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://ctrl-client.cloud/" />
+    <meta property="og:image" content="https://ctrl-client.cloud/icon-512.png" />
+    <meta property="og:title" content="CtrLbot" />
+    <meta property="og:description" content="Prends les commandes de ton bot Discord." />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>CtrLbot – prends les commandes de ton bot Discord</title>
+  </head>
+  <body>
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <header>
+      <a class="brand" href="/"><img src="/icon-192.png" alt="" width="30" height="30" />CtrLbot</a>
+      <nav>
+        <a href="#blocs">L’app</a>
+        <a href="#vocal">Vocal</a>
+        <a href="#plugins">Plugins</a>
+        <a class="pill" href="/app/">Ouvrir l’app</a>
+      </nav>
+    </header>
+    <main>
+      <section class="hero">
+        <div class="words">
+          <h1>Prends les commandes de ton bot.</h1>
+          <p>Utilise ton bot Discord comme un vrai compte. Tu écris, tu parles en vocal et tu gères tes serveurs, avec lui. Sur Windows, ou directement dans ton navigateur.</p>
+          <div class="acts">
+            <a class="button" href="/CtrLbot-Setup.exe" download>Télécharger pour Windows</a>
+            <a class="button quiet" href="/app/">Ouvrir dans le navigateur</a>
+          </div>
+          <p class="small" data-version></p>
+        </div>
+      </section>
+      <section id="blocs" class="top">
+        <div class="words">
+          <h2>Des blocs de verre, posés sur ton bureau.</h2>
+          <p>Pas de fenêtre autour. Tes serveurs, tes salons et tes messages flottent séparément, et ton bureau se tord sur leurs bords.</p>
+        </div>
+      </section>
+      <section id="vocal" class="side">
+        <div class="words">
+          <h2>Parle en vocal, avec ta vraie voix.</h2>
+          <p>Ton bot rejoint le salon, tu parles dans ton micro et tu entends tout le monde. Règle le volume de chacun, ou mets le son de ton PC dans l’appel.</p>
+          <p class="small">La voix est chiffrée de bout en bout quand Discord le permet.</p>
+        </div>
+      </section>
+      <section id="plugins" class="plain">
+        <div class="words wide">
+          <h2>29 plugins, et rien à installer de plus.</h2>
+          <ul>
+            <li><b>Messages supprimés</b> Ils restent à l’écran, en rouge.</li>
+            <li><b>Messages modifiés</b> Tu lis ce qui était écrit avant.</li>
+            <li><b>Rappels</b> Un message revient à l’heure que tu choisis.</li>
+            <li><b>Traduire</b> Un clic sur le message, dans ta langue.</li>
+            <li><b>Messages enregistrés</b> Tu les retrouves en un clic.</li>
+            <li><b>Télécharger une conversation</b> Un fichier avec les derniers messages.</li>
+          </ul>
+        </div>
+      </section>
+      <section class="plain">
+        <div class="words wide two">
+          <div>
+            <h2>Ton token reste sur ton PC.</h2>
+            <p>L’app parle directement à Discord. Il n’y a pas de compte CtrLbot, et aucun token n’est gardé chez nous.</p>
+            <p class="small">Dans le navigateur, il traverse notre site pour atteindre Discord, sans y être enregistré.</p>
+          </div>
+          <div>
+            <h2>Toujours à jour.</h2>
+            <p>L’app trouve les nouvelles versions toute seule et s’installe par-dessus l’ancienne. Tu restes connecté.</p>
+          </div>
+        </div>
+      </section>
+      <section class="last">
+        <div class="words">
+          <h2>À toi de jouer.</h2>
+          <div class="acts"><a class="button" href="/CtrLbot-Setup.exe" download>Télécharger pour Windows</a><a class="button quiet" href="/app/">Ouvrir dans le navigateur</a></div>
+          <p class="small">Windows peut avertir au premier lancement, parce que l’app est récente. Pour l’éviter, ouvre-la dans Chrome ou Edge et choisis « Installer » dans la barre d’adresse.</p>
+        </div>
+        <footer>
+          <span>© 2026 CtrLbot. Projet indépendant, sans lien avec Discord.</span>
+          <a href="https://github.com/gmail12345678909182829229-boop/CtrLbot" target="_blank" rel="noopener">Code source</a>
+          <a href="/LICENSE.txt">Licence</a>
+          <a href="/NOTICES.txt">Composants utilisés</a>
+        </footer>
+      </section>
+    </main>
+    <script type="module" src="./home.ts"></script>
+  </body>
+</html>

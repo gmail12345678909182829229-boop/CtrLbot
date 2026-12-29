@@ -1,0 +1,40 @@
+# The Windows app and its installer. Built by build.mjs: npm run app
+[package]
+name = "ctrlbot"
+version = "0.0.0" # The real one comes from src/changelog.ts.
+edition = "2024"
+publish = false
+autobins = false
+
+[[bin]]
+name = "CtrLbot"
+path = "src/app/main.rs"
+
+[[bin]]
+name = "CtrLbot-Setup"
+path = "src/setup/main.rs"
+
+[dependencies]
+webview2-com = "0.39"
+serde_json = "1"
+sha2 = "0.10"
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[dependencies.windows]
+version = "0.62"
+features = [
+  "ApplicationModel_Activation", "Data_Xml_Dom", "Storage", "Storage_Search", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D_Fxc", "Win32_Graphics_Direct3D11", "Win32_Graphics_DirectComposition", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_UI_Magnification", "UI_Notifications", "Foundation", "Foundation_Collections",
+  "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Graphics_GdiPlus", "Win32_Networking_WinHttp", "Win32_Security",
+  "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_Variant",
+  "Win32_Storage_EnhancedStorage", "Win32_UI_Controls", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_Shell_PropertiesSystem", "Win32_UI_WindowsAndMessaging",
+]
+
+[build-dependencies]
+embed-resource = "3"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

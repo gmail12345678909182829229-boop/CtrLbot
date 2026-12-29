@@ -1,0 +1,9 @@
+node_modules
+dist
+installateur
+site
+store
+.netlify
+.cmp-*
+*.log
+hosting

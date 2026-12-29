@@ -1,0 +1,38 @@
+{
+  "name": "ctrlbot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "description": "Use your Discord bot from a web page, with no server.",
+  "scripts": {
+    "dev": "vite",
+    "mock": "node dev/mock-discord.mjs",
+    "dev:mock": "vite --mode mock",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build && node scripts/pack-worker.mjs",
+    "start": "node --use-system-ca server/serve.mjs",
+    "app": "node desktop/build.mjs",
+    "site": "node scripts/site.mjs",
+    "store": "node desktop/build.mjs --store"
+  },
+  "dependencies": {
+    "@fontsource-variable/onest": "^5.3.2",
+    "@noble/curves": "^2.4.0",
+    "fflate": "^0.8.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "ts-mls": "^2.0.0",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "ws": "^8.23.4"
+  }
+}
